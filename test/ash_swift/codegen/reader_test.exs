@@ -647,6 +647,51 @@ defmodule AshSwift.Codegen.ReaderTest do
              ]
     end
 
+    test "a nested typed :map result field generates a <Result><Field> struct with typed fields (#184)",
+         %{ir: ir} do
+      result = input_struct(ir, "GuideResult")
+      # Nullable like any map-constraint field without allow_nil?: false.
+      assert %{swift_type: "GuideResultRecap", required?: false} = input_field(result, "recap")
+
+      recap = input_struct(ir, "GuideResultRecap")
+      assert recap, "expected a generated GuideResultRecap struct"
+      assert recap.decodable?, "a nested result struct must be tagged decodable?"
+
+      assert Enum.map(recap.fields, &{&1.name, &1.swift_type, &1.required?}) == [
+               {"chapters", "[GuideResultRecapChaptersItem]", true},
+               {"durationMs", "Int", false},
+               {"lessonDay", "String", true},
+               {"peaks", "[Double]", true},
+               {"playbackId", "String", false},
+               {"rebuilding", "Bool", true},
+               {"status", "GuideResultRecapStatus", true}
+             ]
+
+      # Its own array-of-map field recurses into a decodable item struct.
+      chapters = input_struct(ir, "GuideResultRecapChaptersItem")
+      assert chapters.decodable?
+
+      assert Enum.map(chapters.fields, &{&1.name, &1.swift_type, &1.required?}) == [
+               {"startMs", "Int", true},
+               {"title", "String", true}
+             ]
+
+      assert Enum.map(enum_cases(ir, "GuideResultRecapStatus"), & &1.name) ==
+               ~w(none rebuilding ready)
+    end
+
+    test "a constrained :map argument, and one inside an array-of-map item, stay [String: AshJSON] (#184)",
+         %{ir: ir} do
+      assert %{swift_type: "[String: AshJSON]", required?: false} =
+               input_field(input_struct(ir, "GuideInput"), "focus")
+
+      assert %{swift_type: "[String: AshJSON]", required?: false} =
+               input_field(input_struct(ir, "GuideResultCuesItem"), "meta")
+
+      refute input_struct(ir, "GuideFocus")
+      refute input_struct(ir, "GuideResultCuesItemMeta")
+    end
+
     test "enum arguments, and an array of a named enum argument, are named <Rpc><Field>", %{
       ir: ir
     } do

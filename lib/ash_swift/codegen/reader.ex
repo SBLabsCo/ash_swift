@@ -715,20 +715,9 @@ defmodule AshSwift.Codegen.Reader do
     # (`UploadStartResultClipsItemStatus`); it can carry no nested struct.
     struct_name = name_prefix <> pascal_case(field_name) <> "Item"
 
-    case map_constraint_fields(item_fields, struct_name, resource, formatter, types,
-           allow_nested?: false
-         ) do
-      {:ok, struct_fields, [], enums} ->
-        # Built from the raw field atom (not the formatted client name), which
-        # `field_names` can map to a clean name while the raw one stays hostile,
-        # so the derived struct name is checked on its own (#142). Checked only
-        # here so an unsupported item is skipped rather than raising.
-        assert_swift_identifier!(struct_name, "struct name", resource)
-
-        {:ok, "[#{struct_name}]", [%{struct_name: struct_name, fields: struct_fields}], enums}
-
-      :unsupported ->
-        :unsupported
+    case nested_record_struct(item_fields, struct_name, resource, formatter, types, false) do
+      {:ok, structs, enums} -> {:ok, "[#{struct_name}]", structs, enums}
+      :unsupported -> :unsupported
     end
   end
 
@@ -805,11 +794,14 @@ defmodule AshSwift.Codegen.Reader do
   # the whole struct — and so the action — unsupported. `name_prefix` is the name
   # of the struct being built: its enum fields are named `<name_prefix><Field>`.
   #
-  # With `allow_nested?: true` each field maps via generic_field_swift_type/6, so an
-  # array-of-record field becomes `[<name_prefix><Field>Item]` plus a nested struct
-  # (returned in `nested_structs`, named from `name_prefix`). With `false` it maps
-  # via element_swift_type/5, where an array-of-record field is unsupported (no
-  # doubly nested item structs yet) and `nested_structs` is always `[]`.
+  # With `allow_nested?: true` an array-of-record field becomes
+  # `[<name_prefix><Field>Item]` and a constrained-map field `<name_prefix><Field>`,
+  # each plus a nested struct (returned in `nested_structs`, named from
+  # `name_prefix`, recursively — see map_constraint_field_type/6); other fields map
+  # via generic_field_swift_type/6. With `false` each field maps via
+  # element_swift_type/5, where an array-of-record field is unsupported (no doubly
+  # nested item structs yet), a constrained-map field is `[String: AshJSON]`, and
+  # `nested_structs` is always `[]`.
   defp map_constraint_fields(fields, name_prefix, resource, formatter, types,
          allow_nested?: allow_nested?
        ) do
@@ -847,6 +839,28 @@ defmodule AshSwift.Codegen.Reader do
     end
   end
 
+  # A nested constrained `:map` field (#184) is a single typed record: it becomes
+  # its own struct, `<name_prefix><Field>` (e.g. `GuideResultRecap`), built by
+  # map_constraint_fields/6 with nesting allowed, so its own array-of-record
+  # fields, nested maps, scalar arrays and enums are typed the same way, named
+  # from it. Only result-side structs nest (`allow_nested?: true`); a typed-map
+  # argument stays `[String: AshJSON]`.
+  defp map_constraint_field_type(
+         %{type: %{kind: :map, fields: [_ | _] = fields}} = field,
+         name_prefix,
+         resource,
+         formatter,
+         types,
+         true
+       ) do
+    struct_name = name_prefix <> pascal_case(field.name)
+
+    case nested_record_struct(fields, struct_name, resource, formatter, types, true) do
+      {:ok, structs, enums} -> {:ok, struct_name, structs, enums}
+      :unsupported -> :unsupported
+    end
+  end
+
   defp map_constraint_field_type(field, name_prefix, resource, formatter, types, true),
     do: generic_field_swift_type(field.type, name_prefix, field.name, resource, formatter, types)
 
@@ -854,6 +868,27 @@ defmodule AshSwift.Codegen.Reader do
     case element_swift_type(field.type, name_prefix, field.name, resource, types) do
       {:ok, swift, enums} -> {:ok, swift, [], enums}
       :unsupported -> :unsupported
+    end
+  end
+
+  # The one place a nested record struct is built from map-constraint `fields`:
+  # an array-of-record element (`…Item`) or a nested constrained-map field (#184).
+  # Returns {:ok, [struct | its nested structs], enums} or :unsupported. The struct
+  # name is derived from the raw field atom (not the formatted client name), which
+  # `field_names` can map to a clean name while the raw one stays hostile, so it is
+  # checked on its own (#142) — only on success, so an unsupported struct is
+  # skipped rather than raising. With `allow_nested? = false` (an item struct)
+  # map_constraint_fields/6 returns no nested structs.
+  defp nested_record_struct(fields, struct_name, resource, formatter, types, allow_nested?) do
+    case map_constraint_fields(fields, struct_name, resource, formatter, types,
+           allow_nested?: allow_nested?
+         ) do
+      {:ok, struct_fields, nested_structs, enums} ->
+        assert_swift_identifier!(struct_name, "struct name", resource)
+        {:ok, [%{struct_name: struct_name, fields: struct_fields} | nested_structs], enums}
+
+      :unsupported ->
+        :unsupported
     end
   end
 
@@ -1110,7 +1145,9 @@ defmodule AshSwift.Codegen.Reader do
   #     manifest) — generate a typed Decodable struct so the caller gets
   #     `UploadStartResult { videoId, clips: [UploadStartResultClipsItem] }` instead
   #     of an untyped `[String: AshJSON]`. An `{:array, :map}` field rides the same
-  #     nested-struct machinery as an array-of-record argument (issue #70); an enum
+  #     nested-struct machinery as an array-of-record argument (issue #70), a
+  #     nested constrained `:map` field becomes its own `<Rpc>Result<Field>`
+  #     struct, recursively (#184); an enum
   #     field (or an array of one) becomes a generated `<Rpc>Result<Field>` enum
   #     (#182). Tagged `:typed_record` (not `:typed`) because the RPC pipeline
   #     requires a `fields:` selection for it, so the emitter threads a `fields:`
@@ -1164,7 +1201,8 @@ defmodule AshSwift.Codegen.Reader do
     result_struct_name = pascal_case(rpc_name) <> "Result"
 
     # map_constraint_fields/6 with nested structs allowed: an array-of-constrained-map
-    # field becomes `[<Result><Field>Item]` + a nested struct, an array-of-scalar
+    # field becomes `[<Result><Field>Item]` + a nested struct, a constrained-map
+    # field `<Result><Field>` + a nested struct (#184), an array-of-scalar
     # `[Scalar]`, a plain map `[String: AshJSON]`, an enum `<Result><Field>`. Any
     # unmappable field makes the whole return, and so the action, unsupported.
     case map_constraint_fields(fields, result_struct_name, resource, formatter, manifest.types,

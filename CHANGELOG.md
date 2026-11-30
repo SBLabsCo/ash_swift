@@ -4,6 +4,15 @@
 
 ### Fixed
 
+- A field of a generic action's typed `:map` result that is itself a `:map`
+  with `fields:` constraints now generates a nested Swift struct named
+  `<Rpc>Result<Field>` (e.g. `StudentGuideResultRecap`) instead of
+  `[String: AshJSON]`. Its own fields are typed the same way: an array of maps
+  becomes `[<Rpc>Result<Field><Inner>Item]`, an array of floats `[Double]`, an
+  `:atom` with `one_of` a generated enum. The field is optional unless it sets
+  `allow_nil?: false`. A constrained-map *argument* is unchanged. Regenerating
+  turns such a field from a dictionary into a struct, so code that read it by
+  key must switch to the struct's properties. (#184)
 - An enum (an `:atom` with `one_of`, or a named `Ash.Type.Enum`) in a generic
   action's typed `:map` result, an array-of-map item, or an argument (including
   an array of enums) now generates a typed Swift enum named from its enclosing

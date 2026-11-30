@@ -565,6 +565,11 @@
       "filterable": false,
       "inputs": [
         {
+          "name": "focus",
+          "required": false,
+          "type": "[String: AshJSON]"
+        },
+        {
           "name": "level",
           "required": true,
           "type": "GuideLevel"
@@ -1206,6 +1211,14 @@
       ]
     },
     {
+      "name": "GuideResultRecapStatus",
+      "values": [
+        "none",
+        "ready",
+        "rebuilding"
+      ]
+    },
+    {
       "name": "GuideResultStatus",
       "values": [
         "building",
@@ -1644,6 +1657,11 @@
     {
       "fields": [
         {
+          "name": "focus",
+          "optional": true,
+          "type": "[String: AshJSON]"
+        },
+        {
           "name": "level",
           "optional": false,
           "type": "GuideLevel"
@@ -1675,6 +1693,11 @@
           "type": "GuideResultPhase"
         },
         {
+          "name": "recap",
+          "optional": true,
+          "type": "GuideResultRecap"
+        },
+        {
           "name": "status",
           "optional": false,
           "type": "GuideResultStatus"
@@ -1689,10 +1712,72 @@
           "name": "kind",
           "optional": false,
           "type": "GuideResultCuesItemKind"
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "[String: AshJSON]"
         }
       ],
       "kind": "result",
       "name": "GuideResultCuesItem"
+    },
+    {
+      "fields": [
+        {
+          "name": "chapters",
+          "optional": false,
+          "type": "[GuideResultRecapChaptersItem]"
+        },
+        {
+          "name": "durationMs",
+          "optional": true,
+          "type": "Int"
+        },
+        {
+          "name": "lessonDay",
+          "optional": false,
+          "type": "String"
+        },
+        {
+          "name": "peaks",
+          "optional": false,
+          "type": "[Double]"
+        },
+        {
+          "name": "playbackId",
+          "optional": true,
+          "type": "String"
+        },
+        {
+          "name": "rebuilding",
+          "optional": false,
+          "type": "Bool"
+        },
+        {
+          "name": "status",
+          "optional": false,
+          "type": "GuideResultRecapStatus"
+        }
+      ],
+      "kind": "result",
+      "name": "GuideResultRecap"
+    },
+    {
+      "fields": [
+        {
+          "name": "startMs",
+          "optional": false,
+          "type": "Int"
+        },
+        {
+          "name": "title",
+          "optional": false,
+          "type": "String"
+        }
+      ],
+      "kind": "result",
+      "name": "GuideResultRecapChaptersItem"
     },
     {
       "fields": [
