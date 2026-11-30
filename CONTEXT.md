@@ -65,7 +65,7 @@ The nilability of a resource/struct return comes from the live action's `allow_n
 
 **Typed-record return**:
 A **Generic action** return the RPC pipeline requires a `fields` selection for (it rejects the request with `missing_required_parameter: fields` otherwise), so the generated function takes a required `fields:` argument. Two shapes, differing in the Swift type they decode into:
-- **Constrained map** (`returns :map` with `fields:` constraints): a result struct generated for that action (`<Rpc>Result`, with nested structs for `{:array, :map}` fields). Not a resource model.
+- **Constrained map** (`returns :map` with `fields:` constraints): a result struct generated for that action (`<Rpc>Result`, with nested structs for `{:array, :map}` fields and for nested constrained `:map` fields, `<Rpc>Result<Field>`). Not a resource model.
 - **Resource / struct** (`returns :struct, constraints: [instance_of: Resource]`): the resource's own generated model type `T`, or `T?` when the action sets `allow_nil? true`.
 
 _Avoid_: "field-selected return" and "resource/struct return" as names for the whole class (each names only part of it).

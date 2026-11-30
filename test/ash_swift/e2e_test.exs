@@ -226,7 +226,23 @@ defmodule AshSwift.E2ETest do
       AshTypescript.Rpc.run_action(:ash_swift, conn, %{
         "action" => "guide",
         "input" => guide_input,
-        "fields" => ["status", "phase", "history", %{"cues" => ["kind"]}]
+        "fields" => [
+          "status",
+          "phase",
+          "history",
+          %{"cues" => ["kind"]},
+          %{
+            "recap" => [
+              "status",
+              "rebuilding",
+              "lessonDay",
+              "playbackId",
+              "durationMs",
+              %{"chapters" => ["title", "startMs"]},
+              "peaks"
+            ]
+          }
+        ]
       })
 
     assert rpc_result["success"] == true, inspect(rpc_result)
@@ -236,12 +252,26 @@ defmodule AshSwift.E2ETest do
              "status" => "ready",
              "phase" => "archived",
              "history" => ["none", "ready"],
-             "cues" => [%{"kind" => "practice_item"}]
+             "cues" => [%{"kind" => "practice_item"}],
+             "recap" => %{
+               "status" => "ready",
+               "rebuilding" => true,
+               "lessonDay" => "2026-11-20",
+               "playbackId" => "pb1",
+               "durationMs" => 90_000,
+               "chapters" => [
+                 %{"title" => "Setup", "startMs" => 0},
+                 %{"title" => "Swing", "startMs" => 4_500}
+               ],
+               "peaks" => [0.25, 1.0]
+             }
            }
 
     json = Jason.encode!(rpc_result)
     # The same envelope with a status the generated enum doesn't list.
     unknown_json = Jason.encode!(put_in(rpc_result, ["data", "status"], "stale"))
+    # A null `recap`, as SwingClips sends before a recap exists.
+    nil_recap_json = Jason.encode!(put_in(rpc_result, ["data", "recap"], nil))
     guide_input_json = Jason.encode!(guide_input)
 
     e2e_swift = """
@@ -255,7 +285,13 @@ defmodule AshSwift.E2ETest do
     // the result struct decodes each enum shape, and an unlisted value fails the
     // call the way an attribute enum's does, with no silent fallback.
     final class E2EGenericActionEnumTest: XCTestCase {
-        private let fields: [FieldSelection] = ["status", "phase", "history", .relationship("cues", ["kind"])]
+        private let fields: [FieldSelection] = [
+            "status", "phase", "history", .relationship("cues", ["kind"]),
+            .relationship("recap", [
+                "status", "rebuilding", "lessonDay", "playbackId", "durationMs",
+                .relationship("chapters", ["title", "startMs"]), "peaks",
+            ]),
+        ]
 
         func testGuideInputEncodesEnumArguments() throws {
             let encoded = try JSONSerialization.jsonObject(
@@ -275,6 +311,28 @@ defmodule AshSwift.E2ETest do
             XCTAssertEqual(guide.phase, .archived)
             XCTAssertEqual(guide.history, [.none, .ready])
             XCTAssertEqual(guide.cues?.map { $0.kind }, [.practiceItem])
+        }
+
+        // A nested typed `:map` field (#184) decodes into its own generated struct.
+        func testGuideResultDecodesNestedRecapStruct() async throws {
+            let rpc = stubRpc(body: Data(#{inspect(json, binaries: :as_strings)}.utf8))
+            let guide = try await rpc.guide(input: GuideInput(level: .advanced), fields: fields)
+            let recap = try XCTUnwrap(guide.recap)
+
+            XCTAssertEqual(recap.status, .ready)
+            XCTAssertEqual(recap.rebuilding, true)
+            XCTAssertEqual(recap.lessonDay, "2026-11-20")
+            XCTAssertEqual(recap.playbackId, "pb1")
+            XCTAssertEqual(recap.durationMs, 90000)
+            XCTAssertEqual(recap.chapters.map { $0.title }, ["Setup", "Swing"])
+            XCTAssertEqual(recap.chapters.map { $0.startMs }, [0, 4500])
+            XCTAssertEqual(recap.peaks, [0.25, 1.0])
+        }
+
+        func testNullRecapDecodesAsNil() async throws {
+            let rpc = stubRpc(body: Data(#{inspect(nil_recap_json, binaries: :as_strings)}.utf8))
+            let guide = try await rpc.guide(input: GuideInput(level: .advanced), fields: fields)
+            XCTAssertNil(guide.recap)
         }
 
         func testUnlistedEnumValueFailsTheCall() async throws {

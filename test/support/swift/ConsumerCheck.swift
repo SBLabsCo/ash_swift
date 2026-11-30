@@ -153,6 +153,19 @@ enum ConsumerCheck {
         let _: GuideResultPhase? = guide.phase
         let _: [GuideResultHistory]? = guide.history
         let _: GuideResultCuesItemKind? = guide.cues?.first?.kind
+        // A nested typed `:map` field is its own struct (#184), optional per allow_nil?.
+        if let recap: GuideResultRecap = guide.recap {
+            switch recap.status {
+            case .none, .rebuilding, .ready: break
+            }
+            let _: Bool = recap.rebuilding
+            let _: String = recap.lessonDay
+            let _: String? = recap.playbackId
+            let _: Int? = recap.durationMs
+            let _: [GuideResultRecapChaptersItem] = recap.chapters
+            let _: Int? = recap.chapters.first?.startMs
+            let _: [Double] = recap.peaks
+        }
 
         // A CRUD action's enum argument is typed the same way (#182).
         let reprioritized: Todo = try await rpc.reprioritizeTodo(

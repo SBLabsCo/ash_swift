@@ -29,7 +29,8 @@ and a TypeScript client stay wire-identical by construction.
 > with typed argument inputs (scalars, maps, and **arrays**, including arrays of
 > constrained-map records that become nested input structs) and void/scalar/map
 > returns — a `:map` return carrying `fields:` constraints decodes into a generated
-> typed `Decodable` result struct (with a nested struct per `{:array, :map}` field)
+> typed `Decodable` result struct (with a nested struct per `{:array, :map}` or
+> nested constrained `:map` field)
 > rather than an untyped dict; typed-record (resource/struct) *returns* take a
 > required `fields:` selection and decode into the resource's generated model type.
 > Under the
@@ -91,7 +92,11 @@ and a TypeScript client stay wire-identical by construction.
   `:map` result carrying `fields:` constraints decodes into a generated typed
   `Decodable` struct — `uploadStart` returns `UploadStartResult { videoId, clips:
   [UploadStartResultClipsItem] }` instead of an untyped `[String: AshJSON]` (an
-  *unconstrained* map stays the untyped dict). A generic action *returning* a
+  *unconstrained* map stays the untyped dict). A result field that is itself a
+  constrained `:map` becomes its own nested struct, typed the same way all the
+  way down (`recap: GuideResultRecap?`, with `chapters:
+  [GuideResultRecapChaptersItem]`), optional unless the field sets
+  `allow_nil?: false`; a constrained-map *argument* stays `[String: AshJSON]`. A generic action *returning* a
   resource (or a `:struct` that is an instance of one) takes a required
   `fields:` selection and returns the resource's generated model type as a
   non-optional (`summarizeRequired(fields:) -> Todo`), or **optional** (`Todo?`) when

@@ -1206,6 +1206,14 @@
       ]
     },
     {
+      "name": "GuideResultRecapStatus",
+      "values": [
+        "none",
+        "ready",
+        "rebuilding"
+      ]
+    },
+    {
       "name": "GuideResultStatus",
       "values": [
         "building",
@@ -1675,6 +1683,11 @@
           "type": "GuideResultPhase"
         },
         {
+          "name": "recap",
+          "optional": true,
+          "type": "GuideResultRecap"
+        },
+        {
           "name": "status",
           "optional": false,
           "type": "GuideResultStatus"
@@ -1693,6 +1706,63 @@
       ],
       "kind": "result",
       "name": "GuideResultCuesItem"
+    },
+    {
+      "fields": [
+        {
+          "name": "chapters",
+          "optional": false,
+          "type": "[GuideResultRecapChaptersItem]"
+        },
+        {
+          "name": "durationMs",
+          "optional": true,
+          "type": "Int"
+        },
+        {
+          "name": "lessonDay",
+          "optional": false,
+          "type": "String"
+        },
+        {
+          "name": "peaks",
+          "optional": false,
+          "type": "[Double]"
+        },
+        {
+          "name": "playbackId",
+          "optional": true,
+          "type": "String"
+        },
+        {
+          "name": "rebuilding",
+          "optional": false,
+          "type": "Bool"
+        },
+        {
+          "name": "status",
+          "optional": false,
+          "type": "GuideResultRecapStatus"
+        }
+      ],
+      "kind": "result",
+      "name": "GuideResultRecap"
+    },
+    {
+      "fields": [
+        {
+          "name": "startMs",
+          "optional": false,
+          "type": "Int"
+        },
+        {
+          "name": "title",
+          "optional": false,
+          "type": "String"
+        }
+      ],
+      "kind": "result",
+      "name": "GuideResultRecapChaptersItem"
     },
     {
       "fields": [

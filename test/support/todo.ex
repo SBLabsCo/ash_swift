@@ -451,7 +451,10 @@ defmodule AshSwift.Test.Todo do
     # `student_guide` shape. In the typed `:map` return: an inline `one_of` atom
     # (`status`, required), a named `Ash.Type.Enum` (`phase`, optional), an array
     # of enums (`history`), and an enum inside an array-of-map item (`cues.kind`,
-    # snake_case value). As arguments: an inline `one_of` atom (`level`) and an
+    # snake_case value). A nullable nested typed `:map` (`recap`, SwingClips'
+    # Slice 34 shape, #184) generates its own `GuideResultRecap` struct, with an
+    # enum, a date, an array-of-map (`GuideResultRecapChaptersItem`) and an
+    # array-of-float field. As arguments: an inline `one_of` atom (`level`) and an
     # array of a named enum (`phases`). Each generates a `<Struct><Field>` Swift
     # enum (`GuideResultStatus`, `GuideResultCuesItemKind`, `GuideLevel`, …). The
     # run derives the result from the arguments so the e2e test proves both
@@ -484,6 +487,36 @@ defmodule AshSwift.Test.Todo do
                           ]
                         ]
                       ]
+                    ],
+                    recap: [
+                      type: :map,
+                      allow_nil?: true,
+                      constraints: [
+                        fields: [
+                          status: [
+                            type: :atom,
+                            constraints: [one_of: [:none, :rebuilding, :ready]],
+                            allow_nil?: false
+                          ],
+                          rebuilding: [type: :boolean, allow_nil?: false],
+                          lesson_day: [type: :date, allow_nil?: false],
+                          playback_id: [type: :string],
+                          duration_ms: [type: :integer],
+                          chapters: [
+                            type: {:array, :map},
+                            allow_nil?: false,
+                            constraints: [
+                              items: [
+                                fields: [
+                                  title: [type: :string, allow_nil?: false],
+                                  start_ms: [type: :integer, allow_nil?: false]
+                                ]
+                              ]
+                            ]
+                          ],
+                          peaks: [type: {:array, :float}, allow_nil?: false]
+                        ]
+                      ]
                     ]
                   ]
 
@@ -495,7 +528,19 @@ defmodule AshSwift.Test.Todo do
            status: status,
            phase: List.first(input.arguments[:phases] || []),
            history: [:none, status],
-           cues: [%{kind: :practice_item}]
+           cues: [%{kind: :practice_item}],
+           recap: %{
+             status: :ready,
+             # `true`, not `false`: ash_typescript 0.17.3 (this repo's lock) reads a
+             # typed-map return's fields with `||`, so a `false` reaches the wire as
+             # `null`. Fixed upstream in 0.19.0.
+             rebuilding: true,
+             lesson_day: ~D[2026-11-20],
+             playback_id: "pb1",
+             duration_ms: 90_000,
+             chapters: [%{title: "Setup", start_ms: 0}, %{title: "Swing", start_ms: 4_500}],
+             peaks: [0.25, 1.0]
+           }
          }}
       end
     end
