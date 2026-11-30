@@ -565,6 +565,11 @@
       "filterable": false,
       "inputs": [
         {
+          "name": "focus",
+          "required": false,
+          "type": "[String: AshJSON]"
+        },
+        {
           "name": "level",
           "required": true,
           "type": "GuideLevel"
@@ -1652,6 +1657,11 @@
     {
       "fields": [
         {
+          "name": "focus",
+          "optional": true,
+          "type": "[String: AshJSON]"
+        },
+        {
           "name": "level",
           "optional": false,
           "type": "GuideLevel"
@@ -1702,6 +1712,11 @@
           "name": "kind",
           "optional": false,
           "type": "GuideResultCuesItemKind"
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "[String: AshJSON]"
         }
       ],
       "kind": "result",

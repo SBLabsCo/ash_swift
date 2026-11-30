@@ -215,7 +215,7 @@ defmodule AshSwift.E2ETest do
     SwiftConsumer.run_swift_test!("E2EEnumDecodeTest", e2e_swift)
   end
 
-  test "enum-typed generic-action arguments and result fields round-trip the real backend (#182)" do
+  test "enum-typed and nested typed-map generic-action fields round-trip the real backend (#182, #184)" do
     conn = %Plug.Conn{private: %{}, assigns: %{}}
 
     # The exact `input` dict the generated GuideInput encodes below: enum cases
@@ -280,11 +280,13 @@ defmodule AshSwift.E2ETest do
     import AshSwiftRuntime
     import GeneratedClient
 
-    // Generic-action enums (#182) against a real backend response: the generated
+    // Generic-action enums (#182) and nested typed maps (#184) against a real backend response: the generated
     // input struct encodes enum arguments to the wire strings the server accepted,
     // the result struct decodes each enum shape, and an unlisted value fails the
-    // call the way an attribute enum's does, with no silent fallback.
-    final class E2EGenericActionEnumTest: XCTestCase {
+    // call the way an attribute enum's does, with no silent fallback. A nested
+    // typed `:map` result field (#184) decodes into its own generated struct, and
+    // a null one into nil.
+    final class E2EGenericActionTypedFieldsTest: XCTestCase {
         private let fields: [FieldSelection] = [
             "status", "phase", "history", .relationship("cues", ["kind"]),
             .relationship("recap", [
@@ -348,7 +350,7 @@ defmodule AshSwift.E2ETest do
     }
     """
 
-    SwiftConsumer.run_swift_test!("E2EGenericActionEnumTest", e2e_swift)
+    SwiftConsumer.run_swift_test!("E2EGenericActionTypedFieldsTest", e2e_swift)
   end
 
   test "get action: single-record retrieval and not-found path exercise both not_found_error? behaviors" do

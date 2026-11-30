@@ -680,6 +680,18 @@ defmodule AshSwift.Codegen.ReaderTest do
                ~w(none rebuilding ready)
     end
 
+    test "a constrained :map argument, and one inside an array-of-map item, stay [String: AshJSON] (#184)",
+         %{ir: ir} do
+      assert %{swift_type: "[String: AshJSON]", required?: false} =
+               input_field(input_struct(ir, "GuideInput"), "focus")
+
+      assert %{swift_type: "[String: AshJSON]", required?: false} =
+               input_field(input_struct(ir, "GuideResultCuesItem"), "meta")
+
+      refute input_struct(ir, "GuideFocus")
+      refute input_struct(ir, "GuideResultCuesItemMeta")
+    end
+
     test "enum arguments, and an array of a named enum argument, are named <Rpc><Field>", %{
       ir: ir
     } do

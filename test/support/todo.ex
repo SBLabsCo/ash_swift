@@ -463,6 +463,12 @@ defmodule AshSwift.Test.Todo do
       argument :level, :atom, allow_nil?: false, constraints: [one_of: [:beginner, :advanced]]
       argument :phases, {:array, AshSwift.Test.StatusType}, allow_nil?: true
 
+      # A constrained-map *argument* stays `[String: AshJSON]` (#184 only nests
+      # result-side maps).
+      argument :focus, :map,
+        allow_nil?: true,
+        constraints: [fields: [area: [type: :string]]]
+
       constraints fields: [
                     status: [
                       type: :atom,
@@ -483,7 +489,10 @@ defmodule AshSwift.Test.Todo do
                               type: :atom,
                               constraints: [one_of: [:drill, :practice_item]],
                               allow_nil?: false
-                            ]
+                            ],
+                            # A constrained map inside an item stays
+                            # `[String: AshJSON]` (item structs don't nest, #184).
+                            meta: [type: :map, constraints: [fields: [note: [type: :string]]]]
                           ]
                         ]
                       ]

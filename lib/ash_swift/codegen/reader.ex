@@ -715,20 +715,9 @@ defmodule AshSwift.Codegen.Reader do
     # (`UploadStartResultClipsItemStatus`); it can carry no nested struct.
     struct_name = name_prefix <> pascal_case(field_name) <> "Item"
 
-    case map_constraint_fields(item_fields, struct_name, resource, formatter, types,
-           allow_nested?: false
-         ) do
-      {:ok, struct_fields, [], enums} ->
-        # Built from the raw field atom (not the formatted client name), which
-        # `field_names` can map to a clean name while the raw one stays hostile,
-        # so the derived struct name is checked on its own (#142). Checked only
-        # here so an unsupported item is skipped rather than raising.
-        assert_swift_identifier!(struct_name, "struct name", resource)
-
-        {:ok, "[#{struct_name}]", [%{struct_name: struct_name, fields: struct_fields}], enums}
-
-      :unsupported ->
-        :unsupported
+    case nested_record_struct(item_fields, struct_name, resource, formatter, types, false) do
+      {:ok, structs, enums} -> {:ok, "[#{struct_name}]", structs, enums}
+      :unsupported -> :unsupported
     end
   end
 
@@ -866,19 +855,9 @@ defmodule AshSwift.Codegen.Reader do
        ) do
     struct_name = name_prefix <> pascal_case(field.name)
 
-    case map_constraint_fields(fields, struct_name, resource, formatter, types,
-           allow_nested?: true
-         ) do
-      {:ok, struct_fields, nested_structs, enums} ->
-        # Built from the raw field atom, so checked on its own like an `…Item`
-        # struct name (#142).
-        assert_swift_identifier!(struct_name, "struct name", resource)
-
-        {:ok, struct_name, [%{struct_name: struct_name, fields: struct_fields} | nested_structs],
-         enums}
-
-      :unsupported ->
-        :unsupported
+    case nested_record_struct(fields, struct_name, resource, formatter, types, true) do
+      {:ok, structs, enums} -> {:ok, struct_name, structs, enums}
+      :unsupported -> :unsupported
     end
   end
 
@@ -889,6 +868,27 @@ defmodule AshSwift.Codegen.Reader do
     case element_swift_type(field.type, name_prefix, field.name, resource, types) do
       {:ok, swift, enums} -> {:ok, swift, [], enums}
       :unsupported -> :unsupported
+    end
+  end
+
+  # The one place a nested record struct is built from map-constraint `fields`:
+  # an array-of-record element (`…Item`) or a nested constrained-map field (#184).
+  # Returns {:ok, [struct | its nested structs], enums} or :unsupported. The struct
+  # name is derived from the raw field atom (not the formatted client name), which
+  # `field_names` can map to a clean name while the raw one stays hostile, so it is
+  # checked on its own (#142) — only on success, so an unsupported struct is
+  # skipped rather than raising. With `allow_nested? = false` (an item struct)
+  # map_constraint_fields/6 returns no nested structs.
+  defp nested_record_struct(fields, struct_name, resource, formatter, types, allow_nested?) do
+    case map_constraint_fields(fields, struct_name, resource, formatter, types,
+           allow_nested?: allow_nested?
+         ) do
+      {:ok, struct_fields, nested_structs, enums} ->
+        assert_swift_identifier!(struct_name, "struct name", resource)
+        {:ok, [%{struct_name: struct_name, fields: struct_fields} | nested_structs], enums}
+
+      :unsupported ->
+        :unsupported
     end
   end
 
